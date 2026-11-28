@@ -1,9 +1,16 @@
 const { app, BrowserWindow, nativeImage, globalShortcut, session, ipcMain, safeStorage } = require('electron')
+const fs = require('fs')
 const path = require('path')
 const { autoUpdater } = require('electron-updater')
 const { createBackend } = require('./backend.cjs')
 
 const isDev = process.env.NODE_ENV === 'development'
+
+// Up to 1.2.0 the app was called "Mail", so its data folder is %APPDATA%\Mail.
+// That folder holds the accounts and the key that decrypts their saved
+// passwords, so PCs that already have it keep using it after the rename.
+const legacyUserData = path.join(app.getPath('appData'), 'Mail')
+if (fs.existsSync(path.join(legacyUserData, 'mail-data'))) app.setPath('userData', legacyUserData)
 
 // Mail backend runs here, on this PC. Passwords are encrypted with the
 // operating system's own key store (DPAPI on Windows) before they hit disk.
@@ -86,7 +93,7 @@ function createWindow() {
       webviewTag: true,
     },
     titleBarStyle: 'default',
-    title: 'Mail',
+    title: 'MLmail',
   })
 
   if (isDev) {

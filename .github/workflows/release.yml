@@ -1,5 +1,5 @@
 # Builds the Windows installer and publishes it as a GitHub Release.
-# Installed copies of Mail check these releases and update themselves.
+# Installed copies of MLmail check these releases and update themselves.
 #
 # To ship a version: bump "version" in package.json, commit, then
 #   git tag v<version> && git push origin main --tags

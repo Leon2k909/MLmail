@@ -1,12 +1,14 @@
-# Mail
+# MLmail
 
 A Windows desktop mail client (Electron + React) for IMAP/SMTP accounts, with a
 unified inbox and a built-in disposable-mail tab.
 
 Everything runs on the PC: the app connects straight to each provider's IMAP
 and SMTP servers. Accounts are kept in the app's data folder
-(`%APPDATA%\Mail\mail-data\accounts.json`), with passwords encrypted by Windows
-(DPAPI via Electron `safeStorage`). There is no server component.
+(`%APPDATA%\MLmail\mail-data\accounts.json`), with passwords encrypted by Windows
+(DPAPI via Electron `safeStorage`). There is no server component. PCs that ran
+the app before it was renamed (1.2.0 and earlier, called "Mail") keep using
+`%APPDATA%\Mail`.
 
 ## Layout
 
@@ -30,7 +32,7 @@ version tag, and installed copies update themselves from GitHub Releases.
 
 ```bash
 # bump "version" in package.json first
-git commit -am "Mail 1.2.1" && git tag v1.2.1 && git push origin main --tags
+git commit -am "MLmail 1.2.1" && git tag v1.2.1 && git push origin main --tags
 ```
 
 Outlook.com / Hotmail personal accounts need OAuth sign-in, which isn't built
