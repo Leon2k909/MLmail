@@ -10,6 +10,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { MailDisplay } from "./mail-display"
 import { MailDisplayMobile } from "./mail-display-mobile"
 import { MailList } from "./mail-list"
+import { useShallow } from "zustand/react/shallow"
 import { useMailStore, type Message } from "./use-mail"
 import { NavDesktop } from "./nav-desktop"
 import { NavMobile } from "./nav-mobile"
@@ -45,7 +46,12 @@ export function Mail() {
   const [search, setSearch] = React.useState("")
   const [view, setView] = React.useState<View>("mail")
   const isMobile = useIsMobile()
-  const { selectedMail, fetchAccounts, messages, activeFolder } = useMailStore()
+  const { selectedMail, fetchAccounts, messages, activeFolder } = useMailStore(useShallow((s) => ({
+    selectedMail: s.selectedMail,
+    fetchAccounts: s.fetchAccounts,
+    messages: s.messages,
+    activeFolder: s.activeFolder,
+  })))
   const { theme, resolvedTheme } = useTheme()
 
   React.useEffect(() => { fetchAccounts() }, [])
@@ -69,7 +75,8 @@ export function Mail() {
       list = list.filter(m =>
         m.subject?.toLowerCase().includes(q) ||
         m.from_name?.toLowerCase().includes(q) ||
-        m.from_email?.toLowerCase().includes(q)
+        m.from_email?.toLowerCase().includes(q) ||
+        m.snippet?.toLowerCase().includes(q)
       )
     }
     return groupIntoThreads(list)

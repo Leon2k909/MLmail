@@ -10,6 +10,7 @@ import {
   Reply,
   ReplyAll,
   Send,
+  Loader2,
   Trash2,
   X
 } from "lucide-react"
@@ -26,7 +27,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { Input } from "@/components/ui/input"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Badge } from "@/components/ui/badge"
-import { useMailStore, type Message } from "./use-mail"
+import { useShallow } from "zustand/react/shallow"
+import { useMailStore, type Message, type MessageBody } from "./use-mail"
 import { useTheme } from "@/lib/theme"
 
 function isHtml(body: string, isHtmlFlag?: number) {
@@ -36,13 +38,7 @@ function isHtml(body: string, isHtmlFlag?: number) {
 }
 
 function cleanPlainText(body: string) {
-  return body
-    .replace(/^(Content-Type|Content-Transfer-Encoding|MIME-Version|Mime-Version|X-[A-Za-z-]+)[^\n]*\n/gim, "")
-    .replace(/=\r?\n/g, "")
-    .replace(/=[0-9A-Fa-f]{2}/g, c => {
-      try { return String.fromCharCode(parseInt(c.slice(1), 16)) } catch { return c }
-    })
-    .trim()
+  return body.trim()
 }
 
 function EmailBody({ body, isHtmlFlag }: { body: string; isHtmlFlag?: number }) {
@@ -74,10 +70,48 @@ function EmailBody({ body, isHtmlFlag }: { body: string; isHtmlFlag?: number }) 
   )
 }
 
+// Plain text of an opened message, for quoting in replies and the mobile view.
+// Until the body has loaded, the list preview stands in.
+export function messageText(mail: Message, body: MessageBody | null) {
+  if (!body || body.id !== mail.id || body.status !== "ready") return mail.snippet || ""
+  if (!body.is_html) return cleanPlainText(body.body)
+  const doc = new DOMParser().parseFromString(body.body, "text/html")
+  doc.querySelectorAll("style,script,head,title").forEach((node) => node.remove())
+  return (doc.body?.textContent || "").replace(/[ \t]+/g, " ").replace(/\s*\n\s*\n\s*/g, "\n\n").trim()
+}
+
+// The body of the selected message, loaded when it was opened.
+export function MessageBodyView({ mail }: { mail: Message }) {
+  const body = useMailStore((s) => s.selectedBody)
+  if (!body || body.id !== mail.id || body.status === "loading") {
+    return (
+      <div className="flex items-center justify-center p-8">
+        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+      </div>
+    )
+  }
+  if (body.status === "error") {
+    return (
+      <div className="flex flex-col items-start gap-3 p-4 text-sm">
+        <span className="text-destructive">{body.error || "Couldn't load this message"}</span>
+        <Button variant="outline" size="sm" onClick={() => useMailStore.getState().loadBody(mail)}>Try again</Button>
+      </div>
+    )
+  }
+  return <EmailBody body={body.body} isHtmlFlag={body.is_html} />
+}
+
 type ComposeMode = "reply" | "replyAll" | "forward" | null
 
 export function MailDisplay({ mail }: { mail: Message | null }) {
-  const { accounts, sendMail, trashMessage, archiveMessage, junkMessage } = useMailStore()
+  const { accounts, sendMail, trashMessage, archiveMessage, junkMessage, selectedBody } = useMailStore(useShallow((s) => ({
+    accounts: s.accounts,
+    sendMail: s.sendMail,
+    trashMessage: s.trashMessage,
+    archiveMessage: s.archiveMessage,
+    junkMessage: s.junkMessage,
+    selectedBody: s.selectedBody,
+  })))
   const { theme } = useTheme()
   const [compose, setCompose] = React.useState<ComposeMode>(null)
   const [to, setTo] = React.useState("")
@@ -95,15 +129,15 @@ export function MailDisplay({ mail }: { mail: Message | null }) {
     if (mode === "reply") {
       setTo(mail.from_email)
       setSubject(mail.subject.startsWith("Re:") ? mail.subject : `Re: ${mail.subject}`)
-      setBody(`\n\n--- Original message from ${mail.from_name || mail.from_email} ---\n${mail.body?.replace(/<[^>]*>/g, "").substring(0, 500)}`)
+      setBody(`\n\n--- Original message from ${mail.from_name || mail.from_email} ---\n${messageText(mail, selectedBody).substring(0, 500)}`)
     } else if (mode === "replyAll") {
       setTo([mail.from_email, mail.to_email].filter(Boolean).join(", "))
       setSubject(mail.subject.startsWith("Re:") ? mail.subject : `Re: ${mail.subject}`)
-      setBody(`\n\n--- Original message ---\n${mail.body?.replace(/<[^>]*>/g, "").substring(0, 500)}`)
+      setBody(`\n\n--- Original message ---\n${messageText(mail, selectedBody).substring(0, 500)}`)
     } else if (mode === "forward") {
       setTo("")
       setSubject(mail.subject.startsWith("Fwd:") ? mail.subject : `Fwd: ${mail.subject}`)
-      setBody(`\n\n--- Forwarded message ---\nFrom: ${mail.from_email}\nSubject: ${mail.subject}\n\n${mail.body?.replace(/<[^>]*>/g, "")}`)
+      setBody(`\n\n--- Forwarded message ---\nFrom: ${mail.from_email}\nSubject: ${mail.subject}\n\n${messageText(mail, selectedBody)}`)
     }
   }
 
@@ -114,7 +148,7 @@ export function MailDisplay({ mail }: { mail: Message | null }) {
     try {
       const accountId = mail.account_id || accounts[0]?.id
       if (!accountId) throw new Error("No account to send from")
-      await sendMail(accountId, to, subject, body, mail.id)
+      await sendMail(accountId, to, subject, body, mail.message_id)
       setCompose(null)
     } catch (e: any) {
       setSendError(e.message)
@@ -131,7 +165,7 @@ export function MailDisplay({ mail }: { mail: Message | null }) {
       const accountId = mail.account_id || accounts[0]?.id
       if (!accountId) throw new Error("No account to send from")
       const replySubject = mail.subject.startsWith("Re:") ? mail.subject : `Re: ${mail.subject}`
-      await sendMail(accountId, mail.from_email, replySubject, replyText, mail.id)
+      await sendMail(accountId, mail.from_email, replySubject, replyText, mail.message_id)
       setReplyText("")
     } catch (e: any) {
       setSendError(e.message)
@@ -326,7 +360,7 @@ export function MailDisplay({ mail }: { mail: Message | null }) {
 
           {/* Body */}
           <div className="flex-1 overflow-auto">
-            <EmailBody body={mail.body || ""} isHtmlFlag={(mail as any).is_html} />
+            <MessageBodyView mail={mail} />
           </div>
 
           {/* Compose panel (when reply/forward clicked) */}

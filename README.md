@@ -13,8 +13,13 @@ the app before it was renamed (1.2.0 and earlier, called "Mail") keep using
 ## Layout
 
 - `electron/main.cjs`: window, auto-updater, IPC hookup
-- `electron/backend.cjs`: the mail backend (IMAP fetch/move/flags, SMTP send, account store, offline cache)
-- `electron/preload.cjs`: exposes `window.electron.mailApi()` to the page
+- `electron/backend.cjs`: the mail backend. It keeps one IMAP connection per
+  account, idling on the inbox so new mail shows up by itself. The list carries
+  headers and a short preview; a message's body is downloaded when it is opened.
+  Headers and opened bodies are cached per folder, so folders open instantly and
+  stay readable offline. Also SMTP send and the account store.
+- `electron/preload.cjs`: exposes `window.electron.mailApi()` and
+  `onMailEvent()` (new mail) to the page
 - `src/components/mail-app/use-mail.ts`: app state; calls the backend over IPC
 
 ## Develop

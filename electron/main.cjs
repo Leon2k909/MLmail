@@ -14,14 +14,22 @@ if (fs.existsSync(path.join(legacyUserData, 'mail-data'))) app.setPath('userData
 
 // Mail backend runs here, on this PC. Passwords are encrypted with the
 // operating system's own key store (DPAPI on Windows) before they hit disk.
+let backend = null
 function setupMailBackend() {
-  const backend = createBackend({
+  backend = createBackend({
     dataDir: path.join(app.getPath('userData'), 'mail-data'),
     encrypt: async (text) => {
       if (!(await safeStorage.isAsyncEncryptionAvailable())) throw new Error('This PC can\'t encrypt saved passwords')
       return (await safeStorage.encryptStringAsync(text)).toString('base64')
     },
     decrypt: async (enc) => (enc ? (await safeStorage.decryptStringAsync(Buffer.from(enc, 'base64'))).result : ''),
+    // New mail, or mail changed from another device: tell the app's page so
+    // it can refresh the list it shows.
+    onEvent: (event) => {
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (!win.isDestroyed()) win.webContents.send('mail-event', event)
+      }
+    },
   })
   ipcMain.handle('mail-api', (event, req) => {
     // Only the app's own page may call it (not the disposable-mail webview).
@@ -149,6 +157,12 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
+})
+
+// Log out of the mailboxes on the way out. Quitting doesn't wait for it: the
+// connections close with the app either way.
+app.on('before-quit', () => {
+  if (backend) backend.closeAll().catch(() => {})
 })
 
 autoUpdater.on('update-downloaded', () => {

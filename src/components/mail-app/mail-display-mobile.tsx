@@ -10,7 +10,9 @@ import {
   ReplyAll,
   Trash2
 } from "lucide-react"
+import { useShallow } from "zustand/react/shallow"
 import { useMailStore, type Message } from "./use-mail"
+import { messageText } from "./mail-display"
 
 import { DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -34,7 +36,16 @@ interface MailDisplayProps {
 export function MailDisplayMobile({ mail }: MailDisplayProps) {
   const [open, setOpen] = React.useState(false)
   const today = new Date()
-  const { selectedMail, setSelectedMail, accounts, sendMail, trashMessage, archiveMessage, junkMessage } = useMailStore()
+  const { selectedMail, selectedBody, setSelectedMail, accounts, sendMail, trashMessage, archiveMessage, junkMessage } = useMailStore(useShallow((s) => ({
+    selectedMail: s.selectedMail,
+    selectedBody: s.selectedBody,
+    setSelectedMail: s.setSelectedMail,
+    accounts: s.accounts,
+    sendMail: s.sendMail,
+    trashMessage: s.trashMessage,
+    archiveMessage: s.archiveMessage,
+    junkMessage: s.junkMessage,
+  })))
   const [replyText, setReplyText] = React.useState("")
   const [sending, setSending] = React.useState(false)
 
@@ -57,7 +68,7 @@ export function MailDisplayMobile({ mail }: MailDisplayProps) {
       const accountId = mail.account_id || accounts[0]?.id
       if (!accountId) throw new Error("No account to send from")
       const replySubject = mail.subject.startsWith("Re:") ? mail.subject : `Re: ${mail.subject}`
-      await sendMail(accountId, mail.from_email, replySubject, replyText, mail.id)
+      await sendMail(accountId, mail.from_email, replySubject, replyText, mail.message_id)
       setReplyText("")
     } catch {}
     setSending(false)
@@ -238,7 +249,11 @@ export function MailDisplayMobile({ mail }: MailDisplayProps) {
               <Separator />
 
               <div className="flex-1 p-4 text-sm whitespace-pre-wrap">
-                {mail.body?.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() || "(no content)"}
+                {selectedBody?.id === mail.id && selectedBody.status === "loading"
+                  ? <span className="text-muted-foreground">Loading…</span>
+                  : selectedBody?.id === mail.id && selectedBody.status === "error"
+                    ? <span className="text-destructive">{selectedBody.error || "Couldn't load this message"}</span>
+                    : messageText(mail, selectedBody) || "(no content)"}
               </div>
 
               <Separator className="mt-auto" />
