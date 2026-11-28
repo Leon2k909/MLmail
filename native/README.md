@@ -35,15 +35,27 @@ The benchmark isolates the Electron profile and suppresses DNS for that session.
 
 Pass `-PreviousNativeExe` to include an earlier Rust build in the same run, and `-PreviousNativeTitle` if its window title differs from the default (builds from before the MLmail rename use the default). The launch order rotates on each pass.
 
+To see where a launch spends its time, set `MLMAIL_STARTUP_TRACE` to a file path. Each launch appends `<unix microseconds> <step>` lines for `main`, `run` (GPUI has its window system and Direct3D device), `window` and `first frame`.
+
+### Startup
+
+Most of the wait before the window appears is Windows setup inside GPUI, done one step after another: DirectWrite's system font collection (about 85 ms), OLE and the platform window, then the Direct3D device. Creating the first Direct3D device in a process loads and starts the graphics driver, about 170 ms on the RTX 5070 below, and nothing can be drawn until it's done.
+
+The preview creates a throwaway device on a background thread as soon as it starts (`src/prewarm.rs`), so the driver loads while GPUI sets up DirectWrite and the rest. GPUI's own device then takes about 25 ms. The throwaway device is released as soon as GPUI has its own; it leaves about 1 MiB behind. The window is also titled when it's created, not just after it's shown.
+
+Warming up DirectWrite the same way, and delay-loading the system DLLs the exe imports, made no measurable difference, so neither is done.
+
 ### Windows preview results
 
-Medians from five runs per build on an Intel Core i7-11700K PC. All three builds ran in the same session with an empty mailbox after one warm-up launch.
+Medians from 11 runs per build on an Intel Core i7-11700K PC with an NVIDIA GeForce RTX 5070. All three builds ran in the same session with an empty mailbox after one warm-up launch.
 
-| Metric | Electron 1.2.0 | Previous Rust preview | Rust preview with GPUI Kit |
+| Metric | Electron 1.2.0 | Rust preview before driver warm-up | Rust preview with driver warm-up |
 | --- | ---: | ---: | ---: |
-| Time to a titled window | 575 ms | 694 ms | 635 ms |
-| Idle private working set | 98.6 MiB | 17.4 MiB | 15.2 MiB |
+| Time to a titled window | 302 ms | 331 ms | 259 ms |
+| Idle private working set | 120.2 MiB | 15.3 MiB | 16.1 MiB |
 | Processes | 4 | 1 | 1 |
-| Unpacked app files | 364.8 MiB | 18.5 MiB | 23.6 MiB |
+| Unpacked app files | 364.7 MiB | 23.6 MiB | 23.7 MiB |
 
-The updated preview uses GPUI Kit 0.10.0, whose Windows backend keeps the Direct3D device created during adapter selection. [Upstream GPUI change](https://github.com/zed-industries/zed/pull/49001)
+Launch times vary between sessions on the same PC: an earlier session measured 575 ms for Electron 1.2.0 and 635 ms for the Rust preview. Compare builds within one run, not across runs.
+
+The preview uses GPUI Kit 0.10.0, whose Windows backend keeps the Direct3D device created during adapter selection. [Upstream GPUI change](https://github.com/zed-industries/zed/pull/49001)

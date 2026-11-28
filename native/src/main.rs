@@ -2,6 +2,8 @@
 
 mod icons;
 mod mailbox;
+#[cfg(windows)]
+mod prewarm;
 
 #[cfg(test)]
 mod tests;
@@ -12,7 +14,8 @@ use gpui::component::{
 };
 use gpui::{
     App, AppContext, Bounds, Context, Div, Entity, FocusHandle, FontWeight, KeyBinding,
-    SharedString, Stateful, Subscription, Window, WindowBounds, WindowOptions, actions, div,
+    SharedString, Stateful, Subscription, TitlebarOptions, Window, WindowBounds, WindowOptions,
+    actions, div,
     prelude::*, px, rgb, size, svg,
 };
 use mailbox::{Folder, Message};
@@ -25,6 +28,8 @@ const PAPER: u32 = 0xffffff;
 const HOVER: u32 = 0xf0f3f8;
 const PICKED: u32 = 0xeaf0fc;
 const ACCENT: u32 = 0x2d5296;
+
+const TITLE: &str = "MLmail Preview · Rust / GPUI";
 
 actions!(
     mail,
@@ -571,11 +576,37 @@ fn configure_mail(cx: &mut App) {
     ]);
 }
 
+/// With MLMAIL_STARTUP_TRACE set to a file path, appends `<unix µs> <label>`
+/// lines to it, so a launch can be timed phase by phase.
+fn trace(label: &str) {
+    use std::io::Write;
+    let Some(path) = std::env::var_os("MLMAIL_STARTUP_TRACE") else {
+        return;
+    };
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |time| time.as_micros());
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    {
+        let _ = writeln!(file, "{now} {label}");
+    }
+}
+
 fn main() {
+    trace("main");
+    #[cfg(windows)]
+    let driver_warmup = prewarm::start();
     let empty = std::env::args().any(|arg| arg == "--empty");
     gpui::application()
         .with_assets(icons::MailIcons)
         .run(move |cx: &mut App| {
+            trace("run");
+            // GPUI created its Direct3D device before calling this.
+            #[cfg(windows)]
+            drop(driver_warmup);
             configure_mail(cx);
             cx.on_window_closed(|cx, _| {
                 if cx.windows().is_empty() {
@@ -588,15 +619,21 @@ fn main() {
                 WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(bounds)),
                     window_min_size: Some(size(px(940.), px(600.))),
+                    // Titled when created, not just after it's shown.
+                    titlebar: Some(TitlebarOptions {
+                        title: Some(TITLE.into()),
+                        ..Default::default()
+                    }),
                     ..Default::default()
                 },
                 move |window, cx| {
-                    window.set_window_title("MLmail Preview · Rust / GPUI");
+                    window.on_next_frame(|_, _| trace("first frame"));
                     let mail = cx.new(|cx| Mail::new(empty, window, cx));
                     cx.new(|cx| Root::new(mail, window, cx))
                 },
             )
             .expect("Could not open MLmail Preview");
+            trace("window");
             cx.activate(true);
         });
 }
