@@ -405,6 +405,8 @@ function createBackend({ dataDir, encrypt, decrypt, onEvent = () => {}, ImapClie
       }
       client = c
       retries = 0
+      // The password works again, so reconnect in the background again.
+      authFailed = false
       return c
     }
 
