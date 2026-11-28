@@ -1,6 +1,6 @@
-# Mail Preview for Windows
+# MLmail Preview for Windows
 
-A Rust and GPUI prototype of the three-pane Mail app. Try the folders, message search, unread filter, and reading pane. You can also move sample messages between folders and toggle their read status. The sample mailbox resets when you quit.
+A Rust and GPUI prototype of the three-pane MLmail app. Try the folders, message search, unread filter, and reading pane. You can also move sample messages between folders and toggle their read status. The sample mailbox resets when you quit.
 
 Press **Ctrl+F** to search the current folder, **Esc** to return to the message list, and **Up** or **Down** to open a message from the list.
 
@@ -12,7 +12,7 @@ Use Rust stable with the Windows MSVC toolchain and the Visual C++ build tools.
 cargo run --release --locked --manifest-path native/Cargo.toml
 ```
 
-The preview uses sample mail and has no account setup, live IMAP/SMTP, or auto-updater. It does not read or write the installed Mail app's profile.
+The preview uses sample mail and has no account setup, live IMAP/SMTP, or auto-updater. It does not read or write the installed MLmail app's profile.
 
 ## Test
 
@@ -33,7 +33,7 @@ pwsh -NoProfile -File native/benchmark.ps1 -ElectronExe 'C:\path\to\win-unpacked
 
 The benchmark isolates the Electron profile and suppresses DNS for that session. It measures shell startup and idle memory, with mail sync and network performance outside its scope.
 
-Pass `-PreviousNativeExe` to include an earlier Rust build in the same run. The launch order rotates on each pass.
+Pass `-PreviousNativeExe` to include an earlier Rust build in the same run, and `-PreviousNativeTitle` if its window title differs from the default (builds from before the MLmail rename use the default). The launch order rotates on each pass.
 
 ### Windows preview results
 

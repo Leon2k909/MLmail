@@ -143,7 +143,7 @@ impl Mail {
                         div()
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_lg()
-                            .child("Mail"),
+                            .child("MLmail"),
                     ),
             )
             .child(
@@ -591,12 +591,12 @@ fn main() {
                     ..Default::default()
                 },
                 move |window, cx| {
-                    window.set_window_title("Mail Preview · Rust / GPUI");
+                    window.set_window_title("MLmail Preview · Rust / GPUI");
                     let mail = cx.new(|cx| Mail::new(empty, window, cx));
                     cx.new(|cx| Root::new(mail, window, cx))
                 },
             )
-            .expect("Could not open Mail Preview");
+            .expect("Could not open MLmail Preview");
             cx.activate(true);
         });
 }

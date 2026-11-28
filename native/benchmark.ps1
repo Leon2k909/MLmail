@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory)] [string] $ElectronExe,
-    [string] $NativeExe = (Join-Path $PSScriptRoot 'target/release/mail-preview.exe'),
+    [string] $NativeExe = (Join-Path $PSScriptRoot 'target/release/mlmail-preview.exe'),
     [string] $PreviousNativeExe,
+    [string] $PreviousNativeTitle = 'Mail Preview · Rust / GPUI',
     [ValidateRange(1, 15)] [int] $Runs = 5
 )
 
@@ -59,7 +60,7 @@ function Get-Median($values) {
 
 $electronArgs = @("--user-data-dir=`"$profile`"", '"--host-resolver-rules=MAP * ~NOTFOUND"')
 $nativeArgs = @('--empty')
-$nativeTitle = 'Mail Preview · Rust / GPUI'
+$nativeTitle = 'MLmail Preview · Rust / GPUI'
 $electronBytes = (Get-ChildItem -LiteralPath $electron.DirectoryName -Recurse -File |
     Measure-Object -Property Length -Sum).Sum
 $builds = @(
@@ -68,7 +69,7 @@ $builds = @(
 )
 if ($PreviousNativeExe) {
     $previous = Get-Item -LiteralPath (Resolve-Path -LiteralPath $PreviousNativeExe)
-    $builds += @{ App = 'Previous Rust / GPUI'; Exe = $previous; Arguments = $nativeArgs; Title = $nativeTitle; Bytes = $previous.Length }
+    $builds += @{ App = 'Previous Rust / GPUI'; Exe = $previous; Arguments = $nativeArgs; Title = $PreviousNativeTitle; Bytes = $previous.Length }
 }
 
 foreach ($build in $builds) {
