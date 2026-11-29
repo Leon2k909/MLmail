@@ -1,7 +1,7 @@
 # MLmail
 
 A Windows desktop mail client (Electron + React) for IMAP/SMTP accounts, with a
-unified inbox and a built-in disposable-mail tab.
+unified inbox.
 
 Everything runs on the PC: the app connects straight to each provider's IMAP
 and SMTP servers. Accounts are kept in the app's data folder

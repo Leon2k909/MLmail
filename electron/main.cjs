@@ -1,4 +1,4 @@
-const { app, BrowserWindow, nativeImage, globalShortcut, session, ipcMain, safeStorage } = require('electron')
+const { app, BrowserWindow, nativeImage, globalShortcut, ipcMain, safeStorage } = require('electron')
 const fs = require('fs')
 const path = require('path')
 const { autoUpdater } = require('electron-updater')
@@ -32,7 +32,7 @@ function setupMailBackend() {
     },
   })
   ipcMain.handle('mail-api', (event, req) => {
-    // Only the app's own page may call it (not the disposable-mail webview).
+    // Only the app's own page may call it.
     const url = event.senderFrame?.url || ''
     const ours = url.startsWith('file://') || (isDev && url.startsWith('http://localhost:5173'))
     if (!ours) return { status: 403, data: { error: 'Forbidden' } }
@@ -43,47 +43,6 @@ function setupMailBackend() {
 autoUpdater.autoDownload = true
 autoUpdater.autoInstallOnAppQuit = true
 autoUpdater.logger = null
-
-// Ad/tracker domains to block in the disposablemail webview partition
-const AD_DOMAINS = [
-  'googlesyndication.com', 'doubleclick.net', 'googletagmanager.com',
-  'googletagservices.com', 'google-analytics.com', 'analytics.google.com',
-  'adservice.google.com', 'pagead2.googlesyndication.com',
-  'amazon-adsystem.com', 'ads.yahoo.com', 'advertising.com',
-  'outbrain.com', 'taboola.com', 'revcontent.com', 'mgid.com',
-  'popads.net', 'popcash.net', 'propellerads.com', 'adcash.com',
-  'exoclick.com', 'trafficjunky.com', 'juicyads.com', 'hilltopads.net',
-  'adsterra.com', 'clickadu.com', 'bidvertiser.com', 'yllix.com',
-  'a-ads.com', 'coinzilla.io', 'media.net', 'criteo.com',
-  'facebook.com/tr', 'connect.facebook.net', 'hotjar.com',
-  'clarity.ms', 'mouseflow.com', 'fullstory.com',
-  'cdn.jsdelivr.net/npm/bootstrap@', // block CDN bootstrap (we inject our own styles)
-]
-
-function isAdUrl(url) {
-  try {
-    const u = new URL(url)
-    return AD_DOMAINS.some(d => u.hostname.includes(d) || u.href.includes(d))
-  } catch { return false }
-}
-
-function setupAdBlocking() {
-  // Block ads in the disposablemail partition
-  const dmSession = session.fromPartition('persist:disposablemail')
-  dmSession.webRequest.onBeforeRequest({ urls: ['*://*/*'] }, (details, callback) => {
-    if (isAdUrl(details.url)) {
-      callback({ cancel: true })
-    } else {
-      callback({})
-    }
-  })
-
-  // Block new popup windows from the webview
-  dmSession.setPermissionRequestHandler((webContents, permission, callback) => {
-    const blocked = ['notifications', 'geolocation', 'media', 'openExternal']
-    callback(!blocked.includes(permission))
-  })
-}
 
 function createWindow() {
   const icon = nativeImage.createFromPath(path.join(__dirname, '../build/icon.png'))
@@ -98,7 +57,6 @@ function createWindow() {
       nodeIntegration: false,
       contextIsolation: true,
       preload: path.join(__dirname, 'preload.cjs'),
-      webviewTag: true,
     },
     titleBarStyle: 'default',
     title: 'MLmail',
@@ -110,16 +68,11 @@ function createWindow() {
     win.loadFile(path.join(__dirname, '../dist/renderer/index.html'))
   }
 
-  // Block popups from webviews
-  win.webContents.on('did-attach-webview', (_, webviewContents) => {
-    webviewContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-  })
 
   return win
 }
 
 app.whenReady().then(() => {
-  setupAdBlocking()
   setupMailBackend()
   const win = createWindow()
 

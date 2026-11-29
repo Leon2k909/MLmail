@@ -15,7 +15,6 @@ import { useMailStore, type Message } from "./use-mail"
 import { NavDesktop } from "./nav-desktop"
 import { NavMobile } from "./nav-mobile"
 import { SettingsPage } from "./settings-page"
-import { DisposableMail } from "./disposable-mail"
 import { useTheme } from "@/lib/theme"
 
 function baseSubject(subject: string) {
@@ -38,7 +37,7 @@ function groupIntoThreads(messages: Message[]): (Message & { threadCount: number
     .map(({ msg, count }) => ({ ...msg, threadCount: count }))
 }
 
-type View = "mail" | "settings" | "disposable"
+type View = "mail" | "settings"
 
 export function Mail() {
   const [isCollapsed, setIsCollapsed] = React.useState(false)
@@ -52,18 +51,15 @@ export function Mail() {
     messages: s.messages,
     activeFolder: s.activeFolder,
   })))
-  const { theme, resolvedTheme } = useTheme()
+  const { theme } = useTheme()
 
   React.useEffect(() => { fetchAccounts() }, [])
 
   React.useEffect(() => {
     const onSettings = () => setView("settings")
-    const onDisposable = () => setView("disposable")
     document.addEventListener("open-settings", onSettings)
-    document.addEventListener("open-disposable-mail", onDisposable)
     return () => {
       document.removeEventListener("open-settings", onSettings)
-      document.removeEventListener("open-disposable-mail", onDisposable)
     }
   }, [])
 
@@ -125,12 +121,6 @@ export function Mail() {
           </ResizablePanel>
         )}
 
-        {/* Disposable mail — spans remaining space */}
-        {view === "disposable" && (
-          <ResizablePanel defaultSize={80} minSize={50} className="mail-theme-main-panel">
-            <DisposableMail isDark={resolvedTheme === "dark" || theme === "volt"} />
-          </ResizablePanel>
-        )}
 
         {/* Normal mail view */}
         {view === "mail" && (

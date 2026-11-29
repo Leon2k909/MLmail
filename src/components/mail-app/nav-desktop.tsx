@@ -1,4 +1,4 @@
-import { Archive, ArchiveX, File, Inbox, Send, Settings, ShieldOff, Trash2 } from "lucide-react"
+import { Archive, ArchiveX, File, Inbox, Send, Settings, Trash2 } from "lucide-react"
 import { Nav } from "./nav"
 import { Separator } from "@/components/ui/separator"
 import { Button } from "@/components/ui/button"
@@ -121,14 +121,6 @@ export function NavDesktop({ isCollapsed, onSettings, activeView }: NavDesktopPr
         ]}
       />
       <div className="mt-auto p-2 flex flex-col gap-1">
-        <Button
-          variant={activeView === "disposable" ? "secondary" : "ghost"}
-          size={isCollapsed ? "icon" : "sm"}
-          className={cn("w-full", !isCollapsed && "justify-start gap-2")}
-          onClick={() => document.dispatchEvent(new CustomEvent("open-disposable-mail"))}>
-          <ShieldOff className="h-4 w-4" />
-          {!isCollapsed && <span>Disposable Mail</span>}
-        </Button>
         <Button
           variant={activeView === "settings" ? "secondary" : "ghost"}
           size={isCollapsed ? "icon" : "sm"}
